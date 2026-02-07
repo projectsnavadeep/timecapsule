@@ -1,0 +1,63 @@
+// admin.js
+const ADMIN_EMAIL = "noreplydigitaltimecapsule@gmail.com";
+
+(async function () {
+    const supabase = window.supabase.createClient(
+        SUPABASE_URL,
+        SUPABASE_ANON_KEY
+    );
+
+    const { data: sessionData } = await supabase.auth.getSession();
+
+    // Not logged in
+    if (!sessionData.session) {
+        window.location.href = "index.html";
+        return;
+    }
+
+    const userEmail = sessionData.session.user.email;
+
+    // Not admin
+    if (userEmail !== ADMIN_EMAIL) {
+        alert("Unauthorized access");
+        window.location.href = "index.html";
+        return;
+    }
+
+    // Load capsules
+    const { data: capsules, error } = await supabase
+        .from("capsules")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+    if (error) {
+        document.getElementById("capsules").innerText = error.message;
+    } else {
+        document.getElementById("capsules").innerHTML = capsules.map(c => `
+      <div class="item">
+        <b>${c.title}</b><br>
+        User: ${c.user_id}<br>
+        Unlocks: ${new Date(c.unlock_at).toLocaleString()}<br>
+        Notify: ${c.notify_email || "—"}
+      </div>
+    `).join("");
+    }
+
+    // Load logs
+    const { data: logs } = await supabase
+        .from("activity_logs")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+    document.getElementById("logs").innerHTML = (logs || []).map(l => `
+    <div class="item small">
+      ${l.event} — ${new Date(l.created_at).toLocaleString()}
+    </div>
+  `).join("");
+
+    // Logout
+    document.getElementById("logoutBtn").onclick = async () => {
+        await supabase.auth.signOut();
+        window.location.href = "index.html";
+    };
+})();

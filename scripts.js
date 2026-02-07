@@ -1,3 +1,20 @@
+// ===== Supabase config (PASTE YOUR KEYS HERE) =====
+const SUPABASE_URL = "PASTE_YOUR_SUPABASE_URL_HERE";
+const SUPABASE_ANON_KEY = "PASTE_YOUR_SUPABASE_ANON_KEY_HERE";
+
+// Expose for other files (admin.js)
+window.SUPABASE_URL = SUPABASE_URL;
+window.SUPABASE_ANON_KEY = SUPABASE_ANON_KEY;
+
+// Load Supabase JS SDK if not already loaded
+(function(){
+  if (window.supabase) return;
+  const s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+  document.head.appendChild(s);
+})();
+
+// ================================================
 /* ===== Digital Time Capsule: Static Local "Backend" (GitHub Pages) =====
    - Users stored in localStorage under dtc_users
    - Current user stored under dtc_currentUser

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Admin Dashboard • Digital Time Capsule</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="app.css">
+</head>
+
+<body>
+
+    <header class="header">
+        <a class="logo" href="index.html">
+            <img src="images/logo3.jpg" alt="Logo">
+            Digital Time Capsule — Admin
+        </a>
+        <nav class="nav-links">
+            <a class="nav-link" href="dashboard.html">User View</a>
+            <a class="nav-link" href="#" id="logoutBtn">Logout</a>
+        </nav>
+    </header>
+
+    <div class="container">
+        <div class="card">
+            <h1>Admin Dashboard</h1>
+            <p>You are logged in as <b>Administrator</b></p>
+        </div>
+
+        <div class="card" style="margin-top:20px">
+            <h2>All Capsules</h2>
+            <div id="capsules"></div>
+        </div>
+
+        <div class="card" style="margin-top:20px">
+            <h2>Activity Logs</h2>
+            <div id="logs"></div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+    <script src="admin.js"></script>
+</body>
+
+</html>
