@@ -1,12 +1,12 @@
 // ===== Supabase config (PASTE YOUR KEYS HERE) =====
-const SUPABASE_URL = "PASTE_YOUR_SUPABASE_URL_HERE";
-const SUPABASE_ANON_KEY = "PASTE_YOUR_SUPABASE_ANON_KEY_HERE";
+const SUPABASE_URL = "https://oqjdqfmzfgbjnwyljjxj.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9xamRxZm16Zmdiam53eWxqanhqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA0NTU0MDEsImV4cCI6MjA4NjAzMTQwMX0.AydQFJHs-BkVAl7UDYTidZpU6KFmhZQPB55H7DFoyRA";
 
 window.SUPABASE_URL = SUPABASE_URL;
 window.SUPABASE_ANON_KEY = SUPABASE_ANON_KEY;
 
 // Load Supabase SDK
-(function(){
+(function () {
   if (window.supabase) return;
   const s = document.createElement("script");
   s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
@@ -14,9 +14,9 @@ window.SUPABASE_ANON_KEY = SUPABASE_ANON_KEY;
   document.head.appendChild(s);
 })();
 
-function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
-async function getClient(){
-  for (let i=0;i<60;i++){
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+async function getClient() {
+  for (let i = 0; i < 60; i++) {
     if (window.supabase) break;
     await sleep(100);
   }
@@ -24,13 +24,13 @@ async function getClient(){
   return window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 }
 
-function $(id){ return document.getElementById(id); }
-function msg(text){ const el=document.getElementById("msg"); if(el) el.textContent=text; }
+function $(id) { return document.getElementById(id); }
+function msg(text) { const el = document.getElementById("msg"); if (el) el.textContent = text; }
 
-async function requireAuth(redirect="login.html"){
+async function requireAuth(redirect = "login.html") {
   const client = await getClient();
   const { data } = await client.auth.getSession();
-  if (!data.session){
+  if (!data.session) {
     alert("Please login first!");
     window.location.href = redirect;
     return null;
@@ -38,7 +38,7 @@ async function requireAuth(redirect="login.html"){
   return { client, session: data.session };
 }
 
-async function logout(){
+async function logout() {
   const client = await getClient();
   await client.auth.signOut();
   localStorage.removeItem("userID");
@@ -48,9 +48,9 @@ async function logout(){
 window.logout = logout;
 
 // --- Signup page (expects form#signupForm with fields email/password OR your existing ones) ---
-async function initSignup(){
+async function initSignup() {
   const form = document.getElementById("signupForm");
-  if(!form) return;
+  if (!form) return;
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -60,11 +60,11 @@ async function initSignup(){
     const email = (fd.get("email") || "").toString().trim().toLowerCase();
     const password = (fd.get("password") || "").toString();
 
-    if(!email || !password){ alert("Email & password required"); return; }
+    if (!email || !password) { alert("Email & password required"); return; }
 
     const client = await getClient();
     const { data, error } = await client.auth.signUp({ email, password });
-    if(error){ alert(error.message); return; }
+    if (error) { alert(error.message); return; }
 
     alert("Signup success! Now login.");
     window.location.href = "login.html";
@@ -72,9 +72,9 @@ async function initSignup(){
 }
 
 // --- Login page (expects form#loginForm with username/password; we treat username field as email) ---
-async function initLogin(){
+async function initLogin() {
   const form = document.getElementById("loginForm");
-  if(!form) return;
+  if (!form) return;
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -90,7 +90,7 @@ async function initLogin(){
       password
     });
 
-    if(error){ alert(error.message); return; }
+    if (error) { alert(error.message); return; }
 
     // compatibility keys for your UI checks
     localStorage.setItem("userID", data.user.id);
@@ -102,12 +102,12 @@ async function initLogin(){
 }
 
 // --- New Capsule page (expects form#capsuleForm with title/description/unlockDate) ---
-async function initNewCapsule(){
+async function initNewCapsule() {
   const form = document.getElementById("capsuleForm");
-  if(!form) return;
+  if (!form) return;
 
   const auth = await requireAuth();
-  if(!auth) return;
+  if (!auth) return;
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -118,7 +118,7 @@ async function initNewCapsule(){
     const description = (fd.get("description") || "").toString().trim();
     const unlockDate = (fd.get("unlockDate") || "").toString();
 
-    if(!title || !unlockDate){ alert("Title + unlock date required"); return; }
+    if (!title || !unlockDate) { alert("Title + unlock date required"); return; }
 
     const { client, session } = auth;
     const { error } = await client.from("capsules").insert([{
@@ -129,27 +129,27 @@ async function initNewCapsule(){
       notify_email: session.user.email
     }]);
 
-    if(error){ alert(error.message); return; }
+    if (error) { alert(error.message); return; }
     alert("Capsule created (locked)!");
     window.location.href = "dashboard.html";
   });
 }
 
 // --- Dashboard page (expects .capsules-section container) ---
-async function initDashboard(){
+async function initDashboard() {
   const section = document.querySelector(".capsules-section");
-  if(!section) return;
+  if (!section) return;
 
   const auth = await requireAuth();
-  if(!auth) return;
+  if (!auth) return;
   const { client, session } = auth;
 
   const { data, error } = await client
     .from("capsules")
     .select("id,title,unlock_at,created_at")
-    .order("created_at", { ascending:false });
+    .order("created_at", { ascending: false });
 
-  if(error){ section.innerHTML = `<div class="small">${error.message}</div>`; return; }
+  if (error) { section.innerHTML = `<div class="small">${error.message}</div>`; return; }
 
   section.innerHTML = "";
   (data || []).forEach(c => {
