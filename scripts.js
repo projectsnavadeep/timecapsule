@@ -2,244 +2,182 @@
 const SUPABASE_URL = "PASTE_YOUR_SUPABASE_URL_HERE";
 const SUPABASE_ANON_KEY = "PASTE_YOUR_SUPABASE_ANON_KEY_HERE";
 
-// Expose for other files (admin.js)
 window.SUPABASE_URL = SUPABASE_URL;
 window.SUPABASE_ANON_KEY = SUPABASE_ANON_KEY;
 
-// Load Supabase JS SDK if not already loaded
+// Load Supabase SDK
 (function(){
   if (window.supabase) return;
   const s = document.createElement("script");
   s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+  s.onload = () => console.log("Supabase loaded");
   document.head.appendChild(s);
 })();
 
-// ================================================
-/* ===== Digital Time Capsule: Static Local "Backend" (GitHub Pages) =====
-   - Users stored in localStorage under dtc_users
-   - Current user stored under dtc_currentUser
-   - Capsules stored under dtc_capsules_<userId>
-*/
+function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+async function getClient(){
+  for (let i=0;i<60;i++){
+    if (window.supabase) break;
+    await sleep(100);
+  }
+  if (!window.supabase) throw new Error("Supabase SDK failed to load");
+  return window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+}
 
-function dtcLoad(key, fallback) {
-  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
-  catch { return fallback; }
-}
-function dtcSave(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
-}
-function dtcUid() {
-  return "u_" + Math.random().toString(16).slice(2) + Date.now().toString(16);
-}
-function dtcCurrentUser() {
-  return dtcLoad("dtc_currentUser", null);
-}
-function dtcRequireAuth(redirectTo = "login.html") {
-  const u = dtcCurrentUser();
-  if (!u) {
+function $(id){ return document.getElementById(id); }
+function msg(text){ const el=document.getElementById("msg"); if(el) el.textContent=text; }
+
+async function requireAuth(redirect="login.html"){
+  const client = await getClient();
+  const { data } = await client.auth.getSession();
+  if (!data.session){
     alert("Please login first!");
-    window.location.href = redirectTo;
+    window.location.href = redirect;
     return null;
   }
-  return u;
+  return { client, session: data.session };
 }
-function dtcLogout() {
-  localStorage.removeItem("dtc_currentUser");
-  // for compatibility with your existing checks
+
+async function logout(){
+  const client = await getClient();
+  await client.auth.signOut();
   localStorage.removeItem("userID");
   localStorage.removeItem("username");
   window.location.href = "index.html";
 }
+window.logout = logout;
 
-/* --- Signup handler --- */
-function dtcInitSignup() {
+// --- Signup page (expects form#signupForm with fields email/password OR your existing ones) ---
+async function initSignup(){
   const form = document.getElementById("signupForm");
-  if (!form) return;
+  if(!form) return;
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    msg("");
+
     const fd = new FormData(form);
-    const fullname = (fd.get("fullname") || "").toString().trim();
-    const username = (fd.get("username") || "").toString().trim();
     const email = (fd.get("email") || "").toString().trim().toLowerCase();
     const password = (fd.get("password") || "").toString();
-    const confirm = (fd.get("confirm_password") || "").toString();
 
-    if (!fullname || !username || !email || !password) {
-      alert("Please fill in all fields.");
-      return;
-    }
-    if (password !== confirm) {
-      alert("Passwords do not match.");
-      return;
-    }
+    if(!email || !password){ alert("Email & password required"); return; }
 
-    const users = dtcLoad("dtc_users", []);
-    const exists = users.find(u => u.email === email || u.username.toLowerCase() === username.toLowerCase());
-    if (exists) {
-      alert("User already exists. Please login.");
-      window.location.href = "login.html";
-      return;
-    }
+    const client = await getClient();
+    const { data, error } = await client.auth.signUp({ email, password });
+    if(error){ alert(error.message); return; }
 
-    const user = { id: dtcUid(), fullname, username, email, password };
-    users.push(user);
-    dtcSave("dtc_users", users);
-
-    // set current user
-    dtcSave("dtc_currentUser", { id: user.id, username: user.username });
-
-    // compatibility keys your pages already use
-    localStorage.setItem("userID", user.id);
-    localStorage.setItem("username", user.username);
-
-    alert("Signup successful!");
-    window.location.href = "dashboard.html";
+    alert("Signup success! Now login.");
+    window.location.href = "login.html";
   });
 }
 
-/* --- Login handler --- */
-function dtcInitLogin() {
+// --- Login page (expects form#loginForm with username/password; we treat username field as email) ---
+async function initLogin(){
   const form = document.getElementById("loginForm");
-  if (!form) return;
+  if(!form) return;
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    msg("");
+
     const fd = new FormData(form);
-    const usernameOrEmail = (fd.get("username") || "").toString().trim();
+    const emailOrUser = (fd.get("username") || "").toString().trim().toLowerCase();
     const password = (fd.get("password") || "").toString();
 
-    const users = dtcLoad("dtc_users", []);
-    const user = users.find(u =>
-      (u.email === usernameOrEmail.toLowerCase() || u.username.toLowerCase() === usernameOrEmail.toLowerCase())
-      && u.password === password
-    );
+    const client = await getClient();
+    const { data, error } = await client.auth.signInWithPassword({
+      email: emailOrUser,
+      password
+    });
 
-    if (!user) {
-      alert("Invalid credentials.");
-      return;
-    }
+    if(error){ alert(error.message); return; }
 
-    dtcSave("dtc_currentUser", { id: user.id, username: user.username });
-
-    // compatibility keys
-    localStorage.setItem("userID", user.id);
-    localStorage.setItem("username", user.username);
+    // compatibility keys for your UI checks
+    localStorage.setItem("userID", data.user.id);
+    localStorage.setItem("username", data.user.email);
 
     alert("Login successful!");
     window.location.href = "dashboard.html";
   });
 }
 
-/* --- Capsules --- */
-function dtcCapsuleKey(userId) {
-  return `dtc_capsules_${userId}`;
-}
-function dtcGetCapsules(userId) {
-  return dtcLoad(dtcCapsuleKey(userId), []);
-}
-function dtcSetCapsules(userId, caps) {
-  dtcSave(dtcCapsuleKey(userId), caps);
-}
-
-function dtcInitNewCapsule() {
+// --- New Capsule page (expects form#capsuleForm with title/description/unlockDate) ---
+async function initNewCapsule(){
   const form = document.getElementById("capsuleForm");
-  if (!form) return;
+  if(!form) return;
 
-  const u = dtcRequireAuth();
-  if (!u) return;
+  const auth = await requireAuth();
+  if(!auth) return;
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    msg("");
+
     const fd = new FormData(form);
     const title = (fd.get("title") || "").toString().trim();
     const description = (fd.get("description") || "").toString().trim();
     const unlockDate = (fd.get("unlockDate") || "").toString();
 
-    if (!title || !description || !unlockDate) {
-      alert("Please fill in all fields.");
-      return;
-    }
+    if(!title || !unlockDate){ alert("Title + unlock date required"); return; }
 
-    const capsules = dtcGetCapsules(u.id);
-    capsules.push({
-      id: "c_" + Math.random().toString(16).slice(2),
+    const { client, session } = auth;
+    const { error } = await client.from("capsules").insert([{
+      user_id: session.user.id,
       title,
       description,
-      unlockDate,
-      createdAt: new Date().toISOString()
-    });
+      unlock_at: new Date(unlockDate).toISOString(),
+      notify_email: session.user.email
+    }]);
 
-    dtcSetCapsules(u.id, capsules);
-    alert("Capsule created!");
+    if(error){ alert(error.message); return; }
+    alert("Capsule created (locked)!");
     window.location.href = "dashboard.html";
   });
 }
 
-function dtcInitDashboard() {
-  const capsulesSection = document.querySelector(".capsules-section");
-  if (!capsulesSection) return;
+// --- Dashboard page (expects .capsules-section container) ---
+async function initDashboard(){
+  const section = document.querySelector(".capsules-section");
+  if(!section) return;
 
-  const u = dtcRequireAuth();
-  if (!u) return;
+  const auth = await requireAuth();
+  if(!auth) return;
+  const { client, session } = auth;
 
-  const capsules = dtcGetCapsules(u.id);
+  const { data, error } = await client
+    .from("capsules")
+    .select("id,title,unlock_at,created_at")
+    .order("created_at", { ascending:false });
 
-  // If none, show sample (but don't save)
-  const list = (capsules.length > 0) ? capsules : [
-    { id:"demo1", title:"My Graduation Memories", unlockDate:"2030-05-15", description:"", status:"Locked" },
-    { id:"demo2", title:"Family Vacation 2023", unlockDate:"2040-08-20", description:"", status:"Locked" }
-  ];
+  if(error){ section.innerHTML = `<div class="small">${error.message}</div>`; return; }
 
-  capsulesSection.innerHTML = "";
-  list.forEach(c => {
-    const status = c.status || (new Date(c.unlockDate) <= new Date() ? "Unlocked" : "Locked");
+  section.innerHTML = "";
+  (data || []).forEach(c => {
+    const unlock = new Date(c.unlock_at);
+    const locked = new Date() < unlock;
+    const status = locked ? "Locked" : "Unlocked";
     const card = document.createElement("div");
     card.className = "capsule-card";
     card.innerHTML = `
       <h3 class="capsule-title">${c.title}</h3>
       <div class="capsule-meta">
-        <p><strong>Unlock Date:</strong> ${c.unlockDate}</p>
+        <p><strong>Unlock Date:</strong> ${unlock.toLocaleString()}</p>
         <p><strong>Status:</strong> ${status}</p>
       </div>
       <div class="capsule-actions">
-        <button class="action-btn view-btn" data-id="${c.id}">View Details</button>
-        <button class="action-btn delete-btn" data-id="${c.id}">Delete</button>
+        <button class="action-btn view-btn" data-id="${c.id}" ${locked ? "disabled" : ""}>View Details</button>
       </div>
     `;
-    capsulesSection.appendChild(card);
+    section.appendChild(card);
   });
 
-  capsulesSection.addEventListener("click", (e) => {
-    const btn = e.target.closest("button");
-    if (!btn) return;
-    const id = btn.getAttribute("data-id");
-    if (!id) return;
-
-    if (btn.classList.contains("delete-btn")) {
-      const current = dtcGetCapsules(u.id);
-      const next = current.filter(x => x.id !== id);
-      dtcSetCapsules(u.id, next);
-      alert("Deleted!");
-      window.location.reload();
-    }
-
-    if (btn.classList.contains("view-btn")) {
-      const current = dtcGetCapsules(u.id);
-      const cap = current.find(x => x.id === id);
-      if (!cap) { alert("Demo item (no details)."); return; }
-      alert(`Title: ${cap.title}\nUnlock: ${cap.unlockDate}\n\n${cap.description}`);
-    }
-  });
-
-  // Hook logout buttons if present
-  window.logout = dtcLogout;
+  // Hook logout if page uses onclick="logout()"
+  window.logout = logout;
 }
 
-// Auto-init by page content
 document.addEventListener("DOMContentLoaded", () => {
-  dtcInitSignup();
-  dtcInitLogin();
-  dtcInitNewCapsule();
-  dtcInitDashboard();
+  initSignup();
+  initLogin();
+  initNewCapsule();
+  initDashboard();
 });
