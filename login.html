@@ -311,7 +311,7 @@
 
     <div class="auth-container">
         <h1 class="auth-title">Login to Pro</h1>
-        <form id="loginForm" action="login_process.php" method="POST">
+        <form id="loginForm" action="#" method="POST">
             <div class="form-group">
                 <label class="form-label" for="username">Username or Email</label>
                 <input type="text" id="username" name="username" class="form-input" placeholder="john@example.com" required aria-label="Username or Email">
@@ -350,21 +350,7 @@
         window.addEventListener('load', createParticles);
 
         // Form Submission
-        document.getElementById('loginForm').addEventListener('submit', function(event) {
-            event.preventDefault();
-            const formData = new FormData(this);
-            fetch('login_process.php', { method: 'POST', body: formData })
-                .then(response => response.json())
-                .then(data => {
-                    alert(data.message);
-                    if (data.success) {
-                        localStorage.setItem('userID', data.userID);
-                        localStorage.setItem('username', data.username);
-                        setTimeout(() => window.location.href = 'dashboard.php', 1000);
-                    }
-                })
-                .catch(error => alert('Error: ' + error));
-        });
-    </script>
+        </script>
+    <script src="scripts.js"></script>
 </body>
 </html>
